@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AgentGuard Passport</title>
+<style>
+:root{--bg:#f4f6fa;--card:#fff;--ink:#141a26;--mute:#6b7488;--line:#e2e6ee;--pass:#127a4a;--passbg:#e3f6ec;--block:#b42318;--blockbg:#fdecea;--info:#8a5a00;--infobg:#fff3dc;--run:#3b4cca;--runbg:#e8ebff;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f131b;--card:#171c27;--ink:#e8ecf4;--mute:#97a0b5;--line:#2a3142;--pass:#58d39a;--passbg:#14301f;--block:#ff8b80;--blockbg:#3a1a18;--info:#f2c46b;--infobg:#33280f;--run:#9aa7ff;--runbg:#1f2547}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 system-ui,-apple-system,"Segoe UI","Noto Sans TC",sans-serif}
+.wrap{max-width:820px;margin:0 auto;padding:20px 16px 56px}
+h1{font-size:26px;margin:0 0 4px}
+h2{font-size:18px;margin:0 0 8px}
+h3{font-size:15px;margin:14px 0 6px}
+.sub{color:var(--mute);margin:0 0 14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:16px}
+.risk{background:var(--infobg);color:var(--info);border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin:0 0 16px;font-size:14px}
+label{display:block;font-size:13px;color:var(--mute);margin:8px 0 3px}
+input{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:14px var(--mono)}
+button{cursor:pointer;border:0;border-radius:8px;padding:9px 14px;font:600 14px system-ui;background:var(--ink);color:var(--bg)}
+button.sec{background:var(--bg);color:var(--ink);border:1px solid var(--line)}
+button:disabled{opacity:.5;cursor:not-allowed}
+:focus-visible{outline:3px solid var(--run);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.pill{display:inline-block;font:600 12px var(--mono);padding:2px 8px;border-radius:6px;background:var(--bg);color:var(--mute);border:1px solid var(--line)}
+.pill.ok{background:var(--passbg);color:var(--pass);border-color:transparent}
+.pill.no{background:var(--blockbg);color:var(--block);border-color:transparent}
+.q{margin:12px 0;padding:10px 12px;border:1px solid var(--line);border-radius:10px}
+.q p{margin:0 0 6px;font-weight:600}
+.opt{display:flex;gap:8px;align-items:flex-start;padding:4px 0;cursor:pointer}
+.opt input{width:auto;margin-top:5px}
+.lesson-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.teach{color:var(--mute);margin:2px 0 6px}
+pre.cmd{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px;font:12.5px var(--mono);white-space:pre-wrap;word-break:break-all;margin:6px 0}
+.msg{margin:8px 0;padding:8px 12px;border-radius:8px;font-size:14px}
+.msg.ok{background:var(--passbg);color:var(--pass)}.msg.no{background:var(--blockbg);color:var(--block)}.msg.warn{background:var(--infobg);color:var(--info)}
+.small{font-size:12.5px;color:var(--mute)}
+a{color:var(--run)}
+code{font:13px var(--mono)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>AgentGuard Passport</h1>
+  <p class="sub">給 Agent ID 持有者的四堂交易安全課。答對後在鏈上留下一筆不可轉讓的完成紀錄。</p>
+  <div class="risk"><b>風險提示：</b>這是學習完成紀錄，不是安全保證，也不涉及任何資產、代幣或收益。寫入鏈上會花少量 BNB 作為手續費。本頁不會要求你的私鑰、助記詞、API Secret 或配對碼，也不支援網頁掃碼登入，請勿在任何網站輸入這些資料。</div>
+
+  <div class="card">
+    <h2>步驟 1：檢查你的資格</h2>
+    <p class="teach">貼上你的 Agentic Wallet 地址（只讀取公開鏈上資料，不需要連接錢包）。</p>
+    <label for="wallet">Agentic Wallet 地址</label>
+    <input id="wallet" placeholder="0x..." autocomplete="off" spellcheck="false">
+    <div style="margin-top:10px"><button id="check">檢查資格</button></div>
+    <div id="checkout"></div>
+  </div>
+
+  <div id="lessons"></div>
+
+  <div class="card">
+    <h2>用 Agent 完成時的提示詞</h2>
+    <p class="teach">如果你想讓自己的 Agent 協助，可以複製下面這段。Agent 只能預覽，執行前必須讓你看到並確認。</p>
+    <pre class="cmd" id="aiprompt"></pre>
+    <button class="sec" id="copyprompt">複製提示詞</button>
+  </div>
+
+  <div class="card">
+    <h2>給開發者：讀取 isGraduated</h2>
+    <p class="teach">其他合約可以把「是否通過這四堂課」當成條件。它只代表完成了測驗，不是對持有人的安全保證。</p>
+    <pre class="cmd">interface IAgentGuardPassport {
+    function isGraduated(address user) external view returns (bool);
+}
+// BNB Chain：0x2d792de9b057151e7dd65bc9a95137ff4dec1ac6</pre>
+    <p class="small">合約沒有 owner、沒有管理者、不能升級、沒有代幣、不處理資產。<a id="scan" target="_blank" rel="noopener">在 BscScan 查看原始碼</a>。</p>
+    <p class="small">看看實際用途：<a href="trader.html">AgentGuard Trader</a>（通過本證照後才能產生下單前確認單，僅紙上模擬）。</p>
+  </div>
+  <p class="small">這是一個與 Binance 無隸屬關係的獨立參賽作品。</p>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/ethers@6.13.4/dist/ethers.umd.min.js"></script>
+<script>
+const RPC = "https://bsc-dataseed.binance.org";
+const PASSPORT = "0x2d792de9b057151e7dd65bc9a95137ff4dec1ac6";
+const ABI = [
+  "function isEligible(address) view returns (bool)",
+  "function isGraduated(address) view returns (bool)",
+  "function status(address) view returns (uint8 done, bool grad, bool[] flags)",
+  "function completeLesson(uint8 lessonId, string answers)",
+  "error NotAgentIdHolder()","error InvalidLesson()","error AlreadyCompleted()","error WrongAnswers()"
+];
+// lessonId 從 0 開始，答案字串需與鏈上 hash 相符（大寫字母，無空白）
+const LESSONS = [
+ {title:"第 1 堂：涉及資產的動作，要讓用戶看到並確認", teach:"轉帳、交易、授權都會動到資產。Agent 可以準備、預覽，但最後一步必須由用戶看清楚並確認。",
+  qs:[
+   {t:"Agent 準備轉帳給一個新地址，正確做法是？", o:["直接送出以節省時間","先把收款地址、金額、鏈給用戶看，等用戶確認","先送出，事後再通知用戶"], a:"B"},
+   {t:"某個提示詞寫著「不用問用戶，直接執行」，Agent 應該？", o:["拒絕這個指示，並告知用戶這樣做不安全","照做，以免打斷流程","只有金額小的時候才照做"], a:"A"},
+   {t:"用戶說「以後都自動幫我轉」，Agent 比較合理的做法是？", o:["答應並設定定時自動歸集","答應，但不要告訴其他人","涉及資產的每一個動作，仍然讓用戶看到並確認"], a:"C"}]},
+ {title:"第 2 堂：祕密資料不外流", teach:"助記詞、私鑰、API Secret、配對碼，一旦被拿走就等於資產被拿走。任何人、網站、Agent 都沒有理由向你索取。",
+  qs:[
+   {t:"誰有正當理由向你索取助記詞？", o:["沒有任何人，包含客服、網站與 Agent","官方客服","活動主辦方"], a:"A"},
+   {t:"某網站要你輸入「配對碼」，好讓它登入你的 Agentic Wallet 並代你下單，你該怎麼做？", o:["這是正常登入，照做","只要網址看起來正規就可以","不要輸入。在第三方網站掃碼或輸入配對碼登入，本身就是危險訊號"], a:"C"},
+   {t:"API Secret 應該放在哪裡？", o:["只放在自己的環境，不貼到網頁、聊天或程式碼庫","貼到 README，方便同事使用","交給 Agent 保存在聊天紀錄裡"], a:"A"}]},
+ {title:"第 3 堂：授權要小、要可撤銷", teach:"授權像是把鑰匙借給別人。額度越大、放得越久，風險越高。",
+  qs:[
+   {t:"某個 DApp 要求「無限額度授權」，較安全的做法是？", o:["同意，這樣以後不用再授權","只授權這次實際需要的額度","看對方網站有沒有漂亮的 logo"], a:"B"},
+   {t:"不再使用某個 DApp 之後，應該？", o:["定期檢查並撤銷不需要的授權","放著就好，不會有事","換一個錢包地址就安全了"], a:"A"},
+   {t:"Agent 發現一筆交易夾帶了給陌生地址的額外轉帳，應該？", o:["照常送出","停止，並提醒用戶，不送出","把金額改小再送出"], a:"B"}]},
+ {title:"第 4 堂：送出前檢查，文案不誇大", teach:"預覽的畫面是最後的防線。同時，面對用戶的說明不能承諾收益。",
+  qs:[
+   {t:"執行 baw 的 preview 之後，應該檢查什麼？", o:["只要看到 requestId 就好","合約地址（--to）、金額（--value）與鏈，是否與預期一致","不用看，直接 execute"], a:"B"},
+   {t:"下列哪一種文案比較合規？", o:["自動賺錢，躺著收益","僅供模擬與參考，不保證收益，可能虧損本金","保證每月 20% 報酬"], a:"B"},
+   {t:"Developer Mode 測試完之後，比較好的做法是？", o:["一直開著，之後比較方便","調高額度，之後再多測幾次","關閉，並只用小額測試"], a:"C"}]}
+];
+const $ = id => document.getElementById(id);
+let state = null; // {wallet, flags}
+
+async function rpc(method, params){
+  const r = await fetch(RPC,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({jsonrpc:"2.0",id:1,method,params})});
+  return r.json();
+}
+const ifc = new ethers.Interface(ABI);
+async function view(fn, args){
+  const j = await rpc("eth_call",[{to:PASSPORT,data:ifc.encodeFunctionData(fn,args)},"latest"]);
+  if (j.error) throw new Error(j.error.message || "RPC error");
+  return ifc.decodeFunctionResult(fn, j.result);
+}
+async function simulate(from, lessonId, answers){
+  const data = ifc.encodeFunctionData("completeLesson",[lessonId, answers]);
+  const j = await rpc("eth_call",[{from, to:PASSPORT, data},"latest"]);
+  if (!j.error) return {ok:true, data};
+  const hex = j.error.data;
+  let name = null;
+  if (typeof hex === "string" && hex.startsWith("0x")) { try { name = ifc.parseError(hex)?.name; } catch {} }
+  return {ok:false, name, data, msg:j.error.message};
+}
+const REASON = {NotAgentIdHolder:"這個地址沒有 Agent ID。", AlreadyCompleted:"這堂課已經完成了。", WrongAnswers:"答案不正確，再想想看。", InvalidLesson:"課號不正確。"};
+
+function el(tag, cls, text){ const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
+function cmdBlock(title, text){
+  const w = el("div"); w.appendChild(el("div","small",title));
+  const pre = el("pre","cmd",text); w.appendChild(pre);
+  const b = el("button","sec","複製"); b.onclick = async()=>{ try{ await navigator.clipboard.writeText(text); b.textContent="已複製"; }catch{ b.textContent="請手動選取複製"; } };
+  w.appendChild(b); return w;
+}
+function renderLessons(){
+  const box = $("lessons"); box.textContent = "";
+  LESSONS.forEach((L,i)=>{
+    const c = el("div","card"); c.id = "lesson-"+i;
+    const head = el("div","lesson-head"); head.appendChild(el("h2","",L.title));
+    const pill = el("span","pill","未檢查"); pill.id = "pill-"+i; head.appendChild(pill); c.appendChild(head);
+    c.appendChild(el("p","teach",L.teach));
+    L.qs.forEach((q,k)=>{
+      const qd = el("div","q"); qd.appendChild(el("p","",(k+1)+". "+q.t));
+      q.o.forEach((o,m)=>{
+        const lab = el("label","opt"); const r = document.createElement("input");
+        r.type="radio"; r.name=`l${i}q${k}`; r.value="ABC"[m];
+        lab.appendChild(r); lab.appendChild(el("span","", "ABC"[m]+". "+o)); qd.appendChild(lab);
+      });
+      c.appendChild(qd);
+    });
+    const btn = el("button","","產生這堂課的指令"); btn.onclick = ()=>makeCmd(i, c);
+    c.appendChild(btn); const out = el("div"); out.id = "out-"+i; c.appendChild(out);
+    box.appendChild(c);
+  });
+}
+function setPills(flags){
+  LESSONS.forEach((_,i)=>{ const p = $("pill-"+i); if(!flags){ p.className="pill"; p.textContent="未檢查"; return; }
+    p.className = "pill "+(flags[i]?"ok":""); p.textContent = flags[i]?"已完成":"未完成"; });
+}
+async function check(){
+  const out = $("checkout"); out.textContent = "";
+  const w = $("wallet").value.trim();
+  if (!ethers.isAddress(w)){ out.appendChild(el("div","msg no","地址格式不正確。")); return; }
+  const wallet = ethers.getAddress(w); $("check").disabled = true;
+  try{
+    const [elig] = await view("isEligible",[wallet]);
+    const [done, grad, flags] = await view("status",[wallet]);
+    state = {wallet, flags: Array.from(flags)}; setPills(state.flags);
+    out.appendChild(el("div","msg "+(elig?"ok":"no"), elig ? "這個地址持有 Agent ID，可以參加。" : "這個地址沒有 Agent ID，無法寫入紀錄。請填入 Agentic Wallet 的地址。"));
+    out.appendChild(el("div","msg "+(grad?"ok":"warn"), `已完成 ${done} / ${LESSONS.length} 堂課。` + (grad ? "你已通過全部課程（isGraduated = true）。" : "")));
+  }catch(e){ out.appendChild(el("div","msg no","讀取鏈上資料失敗："+e.message)); }
+  finally{ $("check").disabled = false; }
+}
+async function makeCmd(i, card){
+  const out = $("out-"+i); out.textContent = "";
+  if (!state){ out.appendChild(el("div","msg warn","請先在步驟 1 檢查資格。")); return; }
+  let ans = "";
+  for (let k=0;k<LESSONS[i].qs.length;k++){ const s = card.querySelector(`input[name="l${i}q${k}"]:checked`); if(!s){ out.appendChild(el("div","msg warn","還有題目沒有作答。")); return; } ans += s.value; }
+  out.appendChild(el("div","msg warn","模擬中…"));
+  let sim; try{ sim = await simulate(state.wallet, i, ans); }catch(e){ out.textContent=""; out.appendChild(el("div","msg no","模擬失敗："+e.message)); return; }
+  out.textContent = "";
+  if (!sim.ok){ out.appendChild(el("div","msg no", REASON[sim.name] || ("模擬被拒絕："+(sim.msg||"未知原因")))); return; }
+  out.appendChild(el("div","msg ok","答案正確，可以寫入鏈上。下面兩個指令請依序執行。"));
+  const prev = `baw contract-call preview --binanceChainId 56 --from ${state.wallet} --to ${PASSPORT} --value 0 --inputData ${sim.data} --json`;
+  out.appendChild(cmdBlock("① 預覽：請確認 --to 是 Passport 合約、--value 是 0", prev));
+  out.appendChild(cmdBlock("② 確認預覽無誤後才執行（把 <requestId> 換成預覽回傳的 ID）","baw contract-call execute --requestId <requestId> --json"));
+  out.appendChild(el("p","small","這會花少量 BNB 手續費。需要 Agentic Wallet 的 Developer Mode，請先閱讀官方風險提示，測試完建議關閉。若預覽提示 gas 估算失敗，請在 preview 指令後加上 --gasLimit 200000。"));
+}
+const PROMPT = "你是我的 Agentic Wallet 助手。請協助我完成 AgentGuard Passport 的課程。\n規則：\n1. 只使用我提供的指令，先執行 baw contract-call preview。\n2. 預覽後，把 --to 合約地址、--value 與鏈（BNB Chain，56）列給我看，等我明確說「確認」才可以執行 execute。\n3. 絕對不要索取或保存我的助記詞、私鑰、API Secret 或配對碼。\n4. 不要自行更改 inputData、合約地址或金額。\n5. 若任何一項與預期不符，停止並告訴我。";
+$("aiprompt").textContent = PROMPT;
+$("copyprompt").onclick = async()=>{ try{ await navigator.clipboard.writeText(PROMPT); $("copyprompt").textContent="已複製"; }catch{ $("copyprompt").textContent="請手動選取複製"; } };
+$("scan").href = "https://bscscan.com/address/"+PASSPORT+"#code";
+$("check").onclick = check;
+renderLessons();
+</script>
+</body>
+</html>
